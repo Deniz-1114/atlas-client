@@ -103,18 +103,12 @@ class _TvPlayerDesign extends StatelessWidget {
     }
 
     final value = player?.value;
-    final hasError = error != null && error.isNotEmpty;
+    final hasError = error?.isNotEmpty ?? false;
+    final isInitialized = value?.isInitialized ?? false;
+    final hasPlayerError = value?.hasError ?? false;
     final loading =
-        !hasError &&
-        (controller.isPlaybackLoading ||
-            player == null ||
-            !player.value.isInitialized);
-    final canPlay =
-        !hasError &&
-        !loading &&
-        player != null &&
-        player.value.isInitialized &&
-        !player.value.hasError;
+        !hasError && (controller.isPlaybackLoading || !isInitialized);
+    final canPlay = !hasError && !loading && isInitialized && !hasPlayerError;
     final position = value?.position ?? Duration.zero;
     final duration = value?.duration ?? Duration.zero;
     final canSeek = canPlay && !currentLink.isLive && duration > Duration.zero;
