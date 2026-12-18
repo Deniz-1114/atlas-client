@@ -131,7 +131,7 @@ class ApiClient {
   }
 
   String absoluteUrl(String path) {
-    if (baseUrl.isEmpty) return path;
+    if (baseUrl.isEmpty) return resolveApiUrl(path).toString();
     return Uri.parse(baseUrl).resolve(path).toString();
   }
 

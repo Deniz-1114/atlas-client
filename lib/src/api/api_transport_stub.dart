@@ -1,5 +1,7 @@
 import 'api_types.dart';
 
+Uri resolveApiUrl(String url) => Uri.parse(url);
+
 Future<ApiResponse> sendApiRequest(
   String method,
   String url, {

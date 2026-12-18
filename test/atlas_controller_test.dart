@@ -103,4 +103,31 @@ void main() {
     expect(track.title, 'Song');
     expect(track.streamUrl, contains('/api/music/stream/abc123'));
   });
+
+  test('catalog errors do not mark a healthy server offline', () async {
+    final api = _FakeApiClient(<String, Map<String, dynamic>>{
+      '/api/status': <String, dynamic>{'status': 'ok', 'version': '1.0'},
+    });
+    final controller = AtlasController(api: api);
+    addTearDown(controller.dispose);
+
+    await controller.refreshStatus();
+    expect(controller.isOnline, isTrue);
+
+    await controller.loadHome();
+
+    expect(controller.serverError, isNotNull);
+    expect(controller.isOnline, isTrue);
+  });
+
+  test('a failed status request marks the server offline', () async {
+    final controller = AtlasController(
+      api: _FakeApiClient(<String, Map<String, dynamic>>{}),
+    );
+    addTearDown(controller.dispose);
+
+    await controller.refreshStatus();
+
+    expect(controller.isOnline, isFalse);
+  });
 }

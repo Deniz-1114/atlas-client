@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/atlas_models.dart';
 import '../state/atlas_controller.dart';
 import '../theme/atlas_theme.dart';
-import '../utils/platform_utils.dart';
+import 'atlas_player.dart';
 import 'atlas_widgets.dart';
 
 Future<void> playLink(
@@ -29,19 +29,13 @@ Future<void> playLink(
     url: resolvedUrl,
     imageUrl: link.imageUrl,
     isLive: link.isLive,
+    isAudio: link.isAudio,
+    audioLabel: link.audioLabel,
+    subtitleLabel: link.subtitleLabel,
+    qualityLabel: link.qualityLabel,
   );
   controller.play(target);
-  try {
-    await openExternal(target.url);
-  } catch (error) {
-    if (context.mounted) {
-      showAtlasMessage(
-        context,
-        'Could not open the player: $error',
-        error: true,
-      );
-    }
-  }
+  if (context.mounted) await showAtlasPlayer(context, controller);
 }
 
 Future<void> showStreamSources(
@@ -150,6 +144,7 @@ Future<void> playMusic(
         subtitle: resolved.author,
         url: resolved.streamUrl,
         imageUrl: resolved.thumbnail,
+        isAudio: true,
       ),
     );
   } catch (error) {
@@ -310,7 +305,7 @@ class _StreamSourceDialogState extends State<_StreamSourceDialog> {
                           ].join(' · '),
                           maxLines: 2,
                         ),
-                        trailing: const Icon(Icons.open_in_new),
+                        trailing: const Icon(Icons.play_circle_outline),
                         onTap: () async {
                           if (source.url.isEmpty) return;
                           Navigator.of(context).pop();
@@ -319,10 +314,14 @@ class _StreamSourceDialogState extends State<_StreamSourceDialog> {
                             widget.controller,
                             PlayableLink(
                               title: widget.title,
-                              subtitle: source.quality,
+                              subtitle: widget.subtitle,
                               url: source.url,
                               imageUrl: widget.imageUrl,
                               isLive: widget.isLive,
+                              audioLabel: source.audioLabel.isNotEmpty
+                                  ? source.audioLabel
+                                  : source.audioType,
+                              qualityLabel: source.quality,
                             ),
                           );
                         },
@@ -348,6 +347,8 @@ class MiniPlayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final link = controller.nowPlaying;
     if (link == null) return const SizedBox.shrink();
+    final playing = controller.isPlaybackPlaying;
+    final loading = controller.isPlaybackLoading;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
       decoration: BoxDecoration(
@@ -357,16 +358,27 @@ class MiniPlayer extends StatelessWidget {
       ),
       child: ListTile(
         dense: true,
-        leading: CircleAvatar(
-          backgroundColor: context.atlas.primaryContainer,
-          child: Icon(
-            link.isLive ? Icons.live_tv : Icons.play_arrow,
-            color: context.atlas.primary,
-          ),
-        ),
+        onTap: () => showAtlasPlayer(context, controller),
+        leading: loading
+            ? const SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : CircleAvatar(
+                backgroundColor: context.atlas.primaryContainer,
+                child: Icon(
+                  link.isLive
+                      ? Icons.live_tv
+                      : link.isAudio
+                      ? Icons.music_note
+                      : Icons.play_arrow,
+                  color: context.atlas.primary,
+                ),
+              ),
         title: Text(link.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(
-          link.subtitle,
+          controller.playbackError ?? link.subtitle,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -374,9 +386,9 @@ class MiniPlayer extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             IconButton(
-              tooltip: 'Open player',
-              onPressed: () => playLink(context, controller, link),
-              icon: const Icon(Icons.open_in_new),
+              tooltip: playing ? 'Pause' : 'Play',
+              onPressed: loading ? null : controller.togglePlayback,
+              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
             ),
             IconButton(
               tooltip: 'Close player',

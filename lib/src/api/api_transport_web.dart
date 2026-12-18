@@ -3,6 +3,12 @@ import 'dart:html' as html;
 
 import 'api_types.dart';
 
+Uri resolveApiUrl(String url) {
+  final target = Uri.tryParse(url);
+  if (target != null && target.hasScheme) return target;
+  return Uri.base.resolve(url);
+}
+
 Future<ApiResponse> sendApiRequest(
   String method,
   String url, {

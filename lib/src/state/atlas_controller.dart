@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:video_player/video_player.dart';
 
 import '../api/api_client.dart';
 import '../models/atlas_models.dart';
@@ -12,6 +13,10 @@ class PlayableLink {
     this.subtitle = '',
     this.imageUrl = '',
     this.isLive = false,
+    this.isAudio = false,
+    this.audioLabel = '',
+    this.subtitleLabel = '',
+    this.qualityLabel = '',
   });
 
   final String title;
@@ -19,6 +24,10 @@ class PlayableLink {
   final String url;
   final String imageUrl;
   final bool isLive;
+  final bool isAudio;
+  final String audioLabel;
+  final String subtitleLabel;
+  final String qualityLabel;
 }
 
 class AtlasController extends ChangeNotifier {
@@ -37,7 +46,9 @@ class AtlasController extends ChangeNotifier {
   bool isDark = true;
 
   bool initialized = false;
-  bool get isOnline => status != null && serverError == null;
+  // Catalog failures are shown separately and must not override a successful
+  // /api/status health check.
+  bool get isOnline => status != null;
   String? serverError;
   ServerStatus? status;
   MediaHome? home;
@@ -51,6 +62,19 @@ class AtlasController extends ChangeNotifier {
   List<ProviderInfo> providers = <ProviderInfo>[];
 
   PlayableLink? nowPlaying;
+
+  VideoPlayerController? _playbackController;
+  bool _playbackLoading = false;
+  String? _playbackError;
+  int _playbackGeneration = 0;
+  VideoPlayerValue? _lastPlaybackValue;
+
+  VideoPlayerController? get playbackController => _playbackController;
+  bool get isPlaybackLoading => _playbackLoading;
+  String? get playbackError => _playbackError;
+  bool get isPlaybackPlaying => _playbackController?.value.isPlaying ?? false;
+  bool get isPlaybackBuffering =>
+      _playbackController?.value.isBuffering ?? false;
 
   Future<void> initialize() async {
     if (initialized) return;
@@ -74,6 +98,7 @@ class AtlasController extends ChangeNotifier {
       status = ServerStatus.fromJson(data);
       serverError = null;
     } catch (error) {
+      status = null;
       serverError = errorText(error);
     }
     notifyListeners();
@@ -185,7 +210,7 @@ class AtlasController extends ChangeNotifier {
     radioStations = <RadioStation>[];
     mediaFiles = <MediaFile>[];
     providers = <ProviderInfo>[];
-    nowPlaying = null;
+    clearPlayer();
     initialized = false;
     serverError = null;
     notifyListeners();
@@ -229,6 +254,7 @@ class AtlasController extends ChangeNotifier {
       sessionToken = '';
       username = '';
       api = ApiClient(baseUrl: api.baseUrl, adminToken: adminToken);
+      clearPlayer();
       libraryItems = <MediaItem>[];
       notifyListeners();
     }
@@ -449,13 +475,130 @@ class AtlasController extends ChangeNotifier {
   }
 
   void play(PlayableLink link) {
+    unawaited(_startPlayback(link));
+  }
+
+  Future<void> _startPlayback(PlayableLink link) async {
+    final generation = ++_playbackGeneration;
+    _releasePlaybackController();
     nowPlaying = link;
+    _playbackLoading = true;
+    _playbackError = null;
+    notifyListeners();
+
+    try {
+      final uri = Uri.tryParse(link.url);
+      if (uri == null || !uri.hasScheme) {
+        throw const FormatException('The playback URL is invalid.');
+      }
+      final next = VideoPlayerController.networkUrl(uri);
+      _playbackController = next;
+      next.addListener(_onPlaybackChanged);
+      await next.initialize();
+      if (generation != _playbackGeneration ||
+          !identical(_playbackController, next)) {
+        return;
+      }
+      _playbackLoading = false;
+      notifyListeners();
+      await next.play();
+    } catch (error) {
+      if (generation == _playbackGeneration) {
+        _playbackLoading = false;
+        _playbackError = errorText(error);
+        notifyListeners();
+      }
+    }
+  }
+
+  void _onPlaybackChanged() {
+    final player = _playbackController;
+    if (player == null) return;
+    final value = player.value;
+    final previous = _lastPlaybackValue;
+    if (previous != null &&
+        previous.isPlaying == value.isPlaying &&
+        previous.isBuffering == value.isBuffering &&
+        previous.hasError == value.hasError &&
+        previous.errorDescription == value.errorDescription &&
+        previous.isInitialized == value.isInitialized) {
+      return;
+    }
+    _lastPlaybackValue = value;
     notifyListeners();
   }
 
+  void _releasePlaybackController() {
+    final previous = _playbackController;
+    _playbackController = null;
+    _lastPlaybackValue = null;
+    if (previous == null) return;
+    previous.removeListener(_onPlaybackChanged);
+    previous.dispose();
+  }
+
   void clearPlayer() {
+    ++_playbackGeneration;
+    _releasePlaybackController();
     nowPlaying = null;
+    _playbackLoading = false;
+    _playbackError = null;
     notifyListeners();
+  }
+
+  void togglePlayback() {
+    final player = _playbackController;
+    if (player == null || !player.value.isInitialized) return;
+    if (player.value.isPlaying) {
+      player.pause();
+    } else {
+      player.play();
+    }
+  }
+
+  void seekPlayback(Duration position) {
+    final player = _playbackController;
+    if (player == null || !player.value.isInitialized) return;
+    final duration = player.value.duration;
+    var target = position < Duration.zero ? Duration.zero : position;
+    if (duration > Duration.zero && target > duration) target = duration;
+    player.seekTo(target);
+  }
+
+  void skipPlayback(Duration offset) {
+    final player = _playbackController;
+    if (player == null || !player.value.isInitialized) return;
+    seekPlayback(player.value.position + offset);
+  }
+
+  void setPlaybackVolume(double volume) {
+    final safeVolume = volume < 0
+        ? 0.0
+        : volume > 1
+        ? 1.0
+        : volume;
+    _playbackController?.setVolume(safeVolume);
+  }
+
+  void setPlaybackSpeed(double speed) {
+    final safeSpeed = speed < 0.25
+        ? 0.25
+        : speed > 2
+        ? 2.0
+        : speed;
+    _playbackController?.setPlaybackSpeed(safeSpeed);
+  }
+
+  void retryPlayback() {
+    final link = nowPlaying;
+    if (link != null) play(link);
+  }
+
+  @override
+  void dispose() {
+    ++_playbackGeneration;
+    _releasePlaybackController();
+    super.dispose();
   }
 
   static List<MediaItem> _mediaList(List<dynamic> values) {

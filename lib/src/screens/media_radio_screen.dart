@@ -224,6 +224,8 @@ class _MediaRadioScreenState extends State<MediaRadioScreen> {
                         ].where((value) => value.isNotEmpty).join(' · '),
                         url: station.url,
                         imageUrl: station.logo,
+                        isLive: true,
+                        isAudio: true,
                       ),
                     ),
                   ),
@@ -259,6 +261,7 @@ class _MediaRadioScreenState extends State<MediaRadioScreen> {
                         title: file.name,
                         subtitle: formatBytes(file.sizeBytes),
                         url: file.url,
+                        isAudio: file.kind == 'audio',
                       ),
                     ),
                     onDelete: (file) async {
