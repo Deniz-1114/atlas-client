@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart' show Sliver;
 
 import '../models/atlas_models.dart';
 import '../state/atlas_controller.dart';
