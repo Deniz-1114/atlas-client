@@ -38,7 +38,7 @@ Future<ApiResponse> sendApiRequest(
     });
     return ApiResponse(
       response.statusCode,
-      Utf8Decoder(allowInvalid: true).convert(bytes),
+      utf8.decode(bytes),
       responseHeaders,
     );
   } finally {
