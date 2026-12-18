@@ -308,12 +308,11 @@ class _AtlasPlayerTimelineState extends State<AtlasPlayerTimeline> {
           activeTrackColor: atlasPlayerRed,
           inactiveTrackColor: const Color(0xFF4A4A4A),
           thumbColor: Colors.transparent,
-          overlayColor: MaterialStateProperty.all(Colors.transparent),
+          overlayColor: Colors.transparent,
           trackHeight: 4,
         ),
         child: Slider(
           value: value,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
           onChanged: widget.enabled
               ? (next) => setState(() => _dragValue = next)
               : null,
