@@ -37,4 +37,4 @@ The settings dialog also supports the optional `X-Atlas-Token` admin token and A
 - YouTube and music search/playback
 - Dark/light themes and four accent palettes
 
-The design reference is the supplied Atlas Figma file (`xrPyIL3uGEj3qXSjek4m4b`). Playback is delegated to the platform’s available player/browser because the client does not bundle a native video player.
+The design reference is the supplied Atlas Figma file (`xrPyIL3uGEj3qXSjek4m4b`). Playback uses an in-app player with video, audio, live-stream, seek, volume, and speed controls, plus an external-player fallback.
