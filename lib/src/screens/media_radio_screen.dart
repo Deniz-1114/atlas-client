@@ -261,25 +261,22 @@ class _MediaRadioScreenState extends State<MediaRadioScreen> {
                         url: file.url,
                       ),
                     ),
-                    onDelete: file.deletable
-                        ? (file) async {
-                            try {
-                              await controller.deleteMedia(file.id);
-                              if (mounted)
-                                showAtlasMessage(
-                                  context,
-                                  'Media file deleted.',
-                                );
-                            } catch (error) {
-                              if (mounted)
-                                showAtlasMessage(
-                                  context,
-                                  error.toString(),
-                                  error: true,
-                                );
-                            }
-                          }
-                        : null,
+                    onDelete: (file) async {
+                      try {
+                        await controller.deleteMedia(file.id);
+                        if (mounted) {
+                          showAtlasMessage(context, 'Media file deleted.');
+                        }
+                      } catch (error) {
+                        if (mounted) {
+                          showAtlasMessage(
+                            context,
+                            error.toString(),
+                            error: true,
+                          );
+                        }
+                      }
+                    },
                   ),
               ],
             ],
@@ -403,7 +400,7 @@ class _MediaFileList extends StatelessWidget {
                 onPressed: () => onPlay(file),
                 icon: const Icon(Icons.play_arrow),
               ),
-              if (onDelete != null)
+              if (onDelete != null && file.deletable)
                 IconButton(
                   tooltip: 'Delete',
                   onPressed: () => onDelete!(file),

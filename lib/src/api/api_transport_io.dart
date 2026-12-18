@@ -32,13 +32,13 @@ Future<ApiResponse> sendApiRequest(
     final bytes = await response
         .fold<List<int>>(<int>[], (previous, chunk) => previous..addAll(chunk))
         .timeout(const Duration(seconds: 20));
-    final responseHeaders = <String, String>{
-      for (final entry in response.headers.map.entries)
-        entry.key: entry.value.join(', '),
-    };
+    final responseHeaders = <String, String>{};
+    response.headers.forEach((name, values) {
+      responseHeaders[name] = values.join(', ');
+    });
     return ApiResponse(
       response.statusCode,
-      utf8.decode(bytes, allowInvalid: true),
+      Utf8Decoder(allowInvalid: true).convert(bytes),
       responseHeaders,
     );
   } finally {
