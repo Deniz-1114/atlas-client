@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/widgets.dart' show Sliver;
 
 import '../models/atlas_models.dart';
 import '../state/atlas_controller.dart';
@@ -91,7 +90,7 @@ class _MediaDetailsScreenState extends State<MediaDetailsScreen> {
           final item = details.item;
           final saved = widget.controller.inLibrary(item);
           return CustomScrollView(
-            slivers: <Sliver>[
+            slivers: <Widget>[
               SliverAppBar(
                 expandedHeight: 330,
                 pinned: true,
